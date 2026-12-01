@@ -33,10 +33,10 @@ class WhatsappController extends Controller
 
     public function processMessage(Request $request)
     {
-       // Log::info('process');
+       Log::info('process');
        // Log::debug($request->all());
         $response = json_decode(file_get_contents('php://input'), true);
-       // Log::debug($response);
+       Log::debug($response);
 
         if (array_key_exists('messages', $response['entry'][0]['changes'][0]['value'])) {
 
@@ -58,8 +58,15 @@ class WhatsappController extends Controller
                 $phone_number = $response['entry'][0]['changes'][0]['value']['messages'][0]['from'];
                 $message_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['id'];
                 $type = $response['entry'][0]['changes'][0]['value']['messages'][0]['type'];
-                $body = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['list_reply']['title'];
-                $reply_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['list_reply']['id'];
+                $interactiveType = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['type'] ?? null;
+                if($interactiveType == 'button_reply'){
+                    $body = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['button_reply']['title'];
+                    $reply_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['button_reply']['id'];
+                }else{
+                    $body = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['list_reply']['title'];
+                    $reply_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['list_reply']['id'];
+                }
+
             } 
             elseif ($type == 'button') {
                 $phone_number = $response['entry'][0]['changes'][0]['value']['messages'][0]['from'];

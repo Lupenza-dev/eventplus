@@ -71,6 +71,9 @@ trait WhatsappProcessMessageTrait
                     $this->textSms($phone_number,$message_response['message']);
                 }
                 else if($message_response['count'] == 1) {
+                    $this->createUserLog($phone_number,$next_thread?->thread?->label, $body, $next_thread->linkedThread->close_thread);
+
+                    $this->createBotLog($phone_number,$message_id,$body,$reply_id,$next_thread->linkedThread->step,$next_thread->linkedThread->id,$type,$next_thread->linkedThread->close_thread);
                     $this->imageSms($phone_number,$message_response['message']);
                 }
                 

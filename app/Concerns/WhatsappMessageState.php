@@ -80,8 +80,8 @@ Present your ticket QR code at the entrance for verification.";
                     
                     return [
                         'type' => 'text',
-                        'data'=> $this->wrongChoiseMessage();
-                    ]
+                        'data'=> $this->wrongChoiseMessage()
+                    ];
                 }
 
                 break;
@@ -188,11 +188,11 @@ Present your ticket QR code at the entrance for verification.";
             return [
                 'count' =>0,
                 'message' =>$this->wrongChoiseMessage()
-            ]
+            ];
         }
-        $events = Event::where('event_category_id',$body)->get();
+        $events = Event::where('event_category_id',$body)->where('id',3)->get();
 
-        if ($events) {
+        if ($events->count()) {
 
             if (count($events) > 1) {
                 $data = [];
@@ -228,7 +228,7 @@ Present your ticket QR code at the entrance for verification.";
         } else {
             return [
                 'count' => 0,
-                'message' => $this->warningMessage();
+                'message' => $this->warningMessage()
             ];
         }
     }

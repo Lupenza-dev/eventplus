@@ -214,8 +214,6 @@ trait sendWhatsappMessageTrait
                     ],
                 ],
 
-                'birthday' => '2000-01-01',
-
                 'emails' => [
                     [
                         'email' => 'support@eventplus.co.tz',
