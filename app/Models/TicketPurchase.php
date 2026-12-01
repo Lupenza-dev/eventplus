@@ -17,8 +17,9 @@ use Illuminate\Support\Str;
  * @property int $event_id
  * @property int $event_ticket_id
  * @property int|null $payment_partner_id
- * @property string $email
+ * @property string|null $email
  * @property string $phone_number
+ * @property int $quantity
  * @property string $amount
  * @property string $status
  * @property string $uuid
@@ -30,7 +31,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['event_id', 'event_ticket_id', 'payment_partner_id', 'email', 'phone_number', 'amount', 'status', 'uuid', 'ticket_path', 'checked_in', 'checked_in_at', 'checked_in_by'])]
+#[Fillable(['event_id', 'event_ticket_id', 'payment_partner_id', 'email', 'phone_number', 'quantity', 'amount', 'status', 'uuid', 'ticket_path', 'checked_in', 'checked_in_at', 'checked_in_by'])]
 class TicketPurchase extends Model
 {
     /** @use HasFactory<TicketPurchaseFactory> */
@@ -92,6 +93,7 @@ class TicketPurchase extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'quantity' => 'integer',
             'checked_in' => 'boolean',
             'checked_in_at' => 'datetime',
         ];

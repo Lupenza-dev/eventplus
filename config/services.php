@@ -18,6 +18,20 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'gemini' => [
+        'key' => env('GEMINI_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash'),
+        'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/interactions'),
+    ],
+
+    'whatsapp' => [
+        'base_url' => env('META_BASE_URL'),
+        'version' => env('META_VERSION'),
+        'endpoint' => env('META_ENDPOINT', 'messages'),
+        'phone_id' => env('META_PHONE_ID'),
+        'token' => env('META_TOKEN'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

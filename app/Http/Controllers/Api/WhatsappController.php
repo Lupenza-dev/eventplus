@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Concerns\GeminiAiTrait;
-use App\Concerns\WhatsappProcessMessageTrait;
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessWhatsappMessage;
+use App\Models\BotLog;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 class WhatsappController extends Controller
 {
-    use WhatsappProcessMessageTrait,GeminiAiTrait;
-
     public function verifyWebhook(Request $request)
     {
         Log::info('verification');
@@ -21,7 +20,7 @@ class WhatsappController extends Controller
         $challenge = $request->query('hub_challenge');
 
         if ($mode && $token) {
-            if ($mode === 'subscribe' && $token === "ChatBot@2027") {
+            if ($mode === 'subscribe' && $token === 'ChatBot@2027') {
                 return response($challenge, 200);
             } else {
                 return response('Forbidden', 403);
@@ -31,57 +30,73 @@ class WhatsappController extends Controller
         return response('Bad Request', 400);
     }
 
-    public function processMessage(Request $request)
+    /**
+     * Receive WhatsApp webhook events, ignore anything that is not a new user
+     * message, and hand the message to the AI assistant.
+     */
+    public function processMessage(Request $request): JsonResponse
     {
-       Log::info('process');
-       // Log::debug($request->all());
-        $response = json_decode(file_get_contents('php://input'), true);
-       Log::debug($response);
+        $message = $request->input('entry.0.changes.0.value.messages.0');
 
-        if (array_key_exists('messages', $response['entry'][0]['changes'][0]['value'])) {
-
-            $type = $response['entry'][0]['changes'][0]['value']['messages'][0]['type'];
-            $reply_id = null;
-            $body = null;
-            if ($type == 'text') {
-                $phone_number = $response['entry'][0]['changes'][0]['value']['messages'][0]['from'];
-                $message_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['id'];
-                $type = $response['entry'][0]['changes'][0]['value']['messages'][0]['type'];
-                $body = $response['entry'][0]['changes'][0]['value']['messages'][0]['text']['body'];
-            } elseif ($type == 'image') {
-                $phone_number = $response['entry'][0]['changes'][0]['value']['messages'][0]['from'];
-                $message_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['id'];
-                $type = $response['entry'][0]['changes'][0]['value']['messages'][0]['type'];
-                $body = $response['entry'][0]['changes'][0]['value']['messages'][0]['image']['sha256'];
-            } 
-            elseif ($type == 'interactive') {
-                $phone_number = $response['entry'][0]['changes'][0]['value']['messages'][0]['from'];
-                $message_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['id'];
-                $type = $response['entry'][0]['changes'][0]['value']['messages'][0]['type'];
-                $interactiveType = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['type'] ?? null;
-                if($interactiveType == 'button_reply'){
-                    $body = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['button_reply']['title'];
-                    $reply_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['button_reply']['id'];
-                }else{
-                    $body = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['list_reply']['title'];
-                    $reply_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['list_reply']['id'];
-                }
-
-            } 
-            elseif ($type == 'button') {
-                $phone_number = $response['entry'][0]['changes'][0]['value']['messages'][0]['from'];
-                $message_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['id'];
-                $type = $response['entry'][0]['changes'][0]['value']['messages'][0]['type'];
-                $body = $response['entry'][0]['changes'][0]['value']['messages'][0]['button']['text'];
-                $reply_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['button']['payload'];
-                // $reply_id = $response['entry'][0]['changes'][0]['value']['messages'][0]['interactive']['list_reply']['id'];
-            } 
-            else {
-                return response()->json(['status' => 'ok'], 200);
-            }
-
-            //return $this->sendRequest($body,$phone_number);
-            return $this->analyseMessage($phone_number, $message_id, $type, $body, $reply_id);
+        if (! is_array($message) || empty($message['id']) || empty($message['from'])) {
+            return response()->json(['status' => 'ok']);
         }
+
+        if (BotLog::where('message_id', $message['id'])->exists()) {
+            return response()->json(['status' => 'ok']);
+        }
+
+        $type = (string) ($message['type'] ?? 'unknown');
+        ['body' => $body, 'reply_id' => $replyId] = $this->extractMessageContent($message);
+
+        BotLog::create([
+            'phone_number' => (string) $message['from'],
+            'message_id' => $message['id'],
+            'text' => $replyId !== null ? trim("{$body} [{$replyId}]") : $body,
+            'type' => $type,
+            'status' => 'CLOSED',
+        ]);
+
+        ProcessWhatsappMessage::dispatch((string) $message['from'], $type, $body, $replyId);
+
+        return response()->json(['status' => 'ok']);
+    }
+
+    /**
+     * Pull the user's text and any tapped option id out of a WhatsApp message.
+     *
+     * @param  array<string, mixed>  $message
+     * @return array{body: string|null, reply_id: string|null}
+     */
+    private function extractMessageContent(array $message): array
+    {
+        $type = $message['type'] ?? null;
+
+        if ($type === 'text') {
+            return ['body' => data_get($message, 'text.body'), 'reply_id' => null];
+        }
+
+        if ($type === 'interactive') {
+            $interactiveType = data_get($message, 'interactive.type');
+            $reply = (array) data_get($message, "interactive.{$interactiveType}", []);
+
+            return [
+                'body' => $reply['title'] ?? null,
+                'reply_id' => isset($reply['id']) ? (string) $reply['id'] : null,
+            ];
+        }
+
+        if ($type === 'button') {
+            return [
+                'body' => data_get($message, 'button.text'),
+                'reply_id' => data_get($message, 'button.payload'),
+            ];
+        }
+
+        if ($type === 'image') {
+            return ['body' => data_get($message, 'image.caption'), 'reply_id' => null];
+        }
+
+        return ['body' => null, 'reply_id' => null];
     }
 }
