@@ -6,6 +6,7 @@ use App\Models\BotConversation;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\EventTicket;
+use App\Models\PaymentPartner;
 use App\Models\TicketPurchase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -24,6 +25,11 @@ trait WhatsappBotTools
     use sendWhatsappMessageTrait;
 
     protected ?BotConversation $botConversation = null;
+
+    /**
+     * Order whose payment options should be sent after the assistant's reply.
+     */
+    protected ?int $paymentOptionsOrderId = null;
 
     /**
      * Gemini function declarations.
@@ -336,6 +342,7 @@ trait WhatsappBotTools
 
             $this->botConversation?->putContext('order_id', $purchase->id);
             $this->botConversation?->putContext('event_ticket_id', $ticket->id);
+            $this->paymentOptionsOrderId = $purchase->id;
 
             return [
                 'order_id' => $purchase->id,
@@ -346,9 +353,70 @@ trait WhatsappBotTools
                 'quantity' => $quantity,
                 'unit_price' => $this->formatPrice((float) $ticket->price),
                 'total' => $this->formatPrice($total),
-                'note' => 'Order reserved as pending. Online payment is not available yet; tell the user the team will share payment instructions soon.',
+                'note' => 'Order reserved as pending. Reply with a short order summary (event, ticket, quantity, total). A list of payment methods is sent automatically right after your reply, so end by asking the user to choose a payment method below.',
             ];
         });
+    }
+
+    /**
+     * Send the payment method list for an order created during this message, if any.
+     */
+    protected function sendQueuedPaymentOptions(): void
+    {
+        if ($this->paymentOptionsOrderId === null) {
+            return;
+        }
+
+        $orderId = $this->paymentOptionsOrderId;
+        $this->paymentOptionsOrderId = null;
+
+        $partners = PaymentPartner::query()->where('is_active', true)->orderBy('name')->limit(10)->get(['id', 'name']);
+
+        if ($partners->isEmpty()) {
+            return;
+        }
+
+        $this->interactiveSms(
+            $this->botPhoneNumber(),
+            $this->botText('choose_payment'),
+            $this->botText('payment_button'),
+            $partners->map(fn (PaymentPartner $partner): array => [
+                'id' => "pay:{$orderId}:{$partner->id}",
+                'name' => $partner->name,
+            ])->all(),
+        );
+    }
+
+    /**
+     * Record the chosen payment partner on the user's pending order.
+     * Online payment is not live yet, so the user is told it is coming soon.
+     */
+    protected function choosePaymentPartner(int $orderId, int $partnerId): void
+    {
+        $purchase = TicketPurchase::query()
+            ->with('event:id,title')
+            ->whereKey($orderId)
+            ->where('phone_number', 'like', '%'.$this->phoneSuffix($this->botPhoneNumber()))
+            ->where('status', 'pending')
+            ->first();
+
+        $partner = PaymentPartner::query()->where('is_active', true)->find($partnerId);
+
+        if (! $purchase instanceof TicketPurchase || ! $partner instanceof PaymentPartner) {
+            $this->textSms($this->botPhoneNumber(), $this->botText('not_available'));
+
+            return;
+        }
+
+        $purchase->update(['payment_partner_id' => $partner->id]);
+
+        $this->textSms($this->botPhoneNumber(), $this->botText('payment_coming_soon', [
+            'partner' => $partner->name,
+            'order' => $purchase->id,
+            'total' => $this->formatPrice((float) $purchase->amount),
+        ]));
+
+        $this->botConversation?->addNote("The user chose to pay order #{$purchase->id} ({$purchase->event?->title}, total {$this->formatPrice((float) $purchase->amount)}) with {$partner->name} and was told online payment is coming soon and the order stays reserved.");
     }
 
     /**
@@ -534,6 +602,9 @@ trait WhatsappBotTools
                 'ask_quantity' => 'You selected *:ticket* (:price) for *:event*. How many tickets would you like?',
                 'not_available' => 'Sorry, that option is no longer available. Tell me what you are looking for and I will help.',
                 'no_events' => 'Sorry, there are no upcoming events in that category right now.',
+                'choose_payment' => '💳 Choose how you would like to pay 👇',
+                'payment_button' => 'Payment Methods',
+                'payment_coming_soon' => 'Thank you! You chose *:partner* for order #:order (:total). ⏳ Online payment is coming soon. Your order stays reserved and we will notify you as soon as you can pay.',
                 'error' => 'Sorry, something went wrong on our side. Please try again in a moment.',
             ],
             'sw' => [
@@ -549,6 +620,9 @@ trait WhatsappBotTools
                 'ask_quantity' => 'Umechagua *:ticket* (:price) kwa *:event*. Unahitaji tiketi ngapi?',
                 'not_available' => 'Samahani, chaguo hilo halipatikani tena. Niambie unachotafuta nikusaidie.',
                 'no_events' => 'Samahani, hakuna matukio yajayo kwenye aina hiyo kwa sasa.',
+                'choose_payment' => '💳 Chagua njia ya kulipia 👇',
+                'payment_button' => 'Njia za Malipo',
+                'payment_coming_soon' => 'Asante! Umechagua *:partner* kwa oda #:order (:total). ⏳ Malipo ya mtandaoni yanakuja hivi karibuni. Oda yako imehifadhiwa na tutakujulisha mara tu utakapoweza kulipa.',
                 'error' => 'Samahani, kuna hitilafu upande wetu. Tafadhali jaribu tena baada ya muda mfupi.',
             ],
         ];

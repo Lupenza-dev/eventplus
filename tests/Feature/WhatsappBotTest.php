@@ -5,6 +5,7 @@ use App\Models\BotConversation;
 use App\Models\BotLog;
 use App\Models\Event;
 use App\Models\EventTicket;
+use App\Models\PaymentPartner;
 use App\Models\TicketPurchase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -293,4 +294,60 @@ test('a gemini failure sends the fallback message', function () {
     (new ProcessWhatsappMessage('255712345678', 'text', 'Habari'))->handle();
 
     expect(sentWhatsappMessages()[0]['text']['body'])->toContain('Samahani, kuna hitilafu');
+});
+
+test('the payment method list is sent after the order summary', function () {
+    $event = bookableEvent();
+    $ticket = EventTicket::factory()->for($event)->create(['price' => 25000, 'quantity' => 10]);
+    $mpesa = PaymentPartner::factory()->create(['name' => 'M-Pesa']);
+    PaymentPartner::factory()->create(['name' => 'Disabled Pay', 'is_active' => false]);
+
+    Http::fake([
+        GEMINI_URL => Http::sequence()
+            ->push(geminiInteraction('int-1', [geminiCall('call-1', 'create_order', ['language' => 'en', 'event_ticket_id' => $ticket->id, 'quantity' => 2])]))
+            ->push(geminiInteraction('int-2', [geminiText('Order summary: 2 tickets, TZS 50,000. Choose a payment method below.')])),
+        WHATSAPP_URL => Http::response([]),
+    ]);
+
+    (new ProcessWhatsappMessage('255712345678', 'text', '2'))->handle();
+
+    $purchase = TicketPurchase::sole();
+    $messages = sentWhatsappMessages();
+    $rows = $messages[1]['interactive']['action']['sections'][0]['rows'];
+
+    expect($messages)->toHaveCount(2)
+        ->and($messages[0]['text']['body'])->toContain('Order summary')
+        ->and($messages[1]['interactive']['type'])->toBe('list')
+        ->and($rows)->toHaveCount(1)
+        ->and($rows[0]['id'])->toBe("pay:{$purchase->id}:{$mpesa->id}")
+        ->and($rows[0]['title'])->toBe('M-Pesa');
+});
+
+test('tapping a payment partner saves it on the order and says payment is coming soon', function () {
+    $purchase = TicketPurchase::factory()->create(['phone_number' => '255712345678', 'payment_partner_id' => null, 'amount' => 50000]);
+    $partner = PaymentPartner::factory()->create(['name' => 'Airtel Money']);
+
+    Http::fake([WHATSAPP_URL => Http::response([])]);
+
+    (new ProcessWhatsappMessage('255712345678', 'interactive', 'Airtel Money', "pay:{$purchase->id}:{$partner->id}"))->handle();
+
+    Http::assertNotSent(fn (Request $request): bool => $request->url() === GEMINI_URL);
+
+    expect($purchase->fresh()->payment_partner_id)->toBe($partner->id)
+        ->and($purchase->fresh()->status)->toBe('pending')
+        ->and(sentWhatsappMessages()[0]['text']['body'])->toContain('Airtel Money')
+        ->and(sentWhatsappMessages()[0]['text']['body'])->toContain('coming soon')
+        ->and(BotConversation::first()->contextValue('notes'))->toHaveCount(1);
+});
+
+test('a user cannot choose a payment partner for someone else\'s order', function () {
+    $purchase = TicketPurchase::factory()->create(['phone_number' => '255799999999', 'payment_partner_id' => null]);
+    $partner = PaymentPartner::factory()->create();
+
+    Http::fake([WHATSAPP_URL => Http::response([])]);
+
+    (new ProcessWhatsappMessage('255712345678', 'interactive', $partner->name, "pay:{$purchase->id}:{$partner->id}"))->handle();
+
+    expect($purchase->fresh()->payment_partner_id)->toBeNull()
+        ->and(sentWhatsappMessages()[0]['text']['body'])->toContain('no longer available');
 });
