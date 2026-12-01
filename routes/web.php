@@ -6,6 +6,7 @@ use App\Http\Controllers\EventCategoryController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventPurchaseController;
 use App\Http\Controllers\EventTicketController;
+use App\Http\Controllers\ExploreEventController;
 use App\Http\Controllers\PaymentPartnerController;
 use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\ResponseThreadLinkController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [WelcomeController::class, 'index'])->name('home');
+Route::get('explore', [ExploreEventController::class, 'index'])->name('explore');
 Route::get('events/{event}', [PublicEventController::class, 'show'])->name('events.show');
 Route::post('events/{event}/tickets/{ticket}/purchase', [TicketPurchaseController::class, 'store'])
     ->name('events.tickets.purchase');

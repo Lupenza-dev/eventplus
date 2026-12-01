@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\PaymentPartner;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,6 +15,8 @@ class PublicEventController extends Controller
         abort_unless($event->is_active && $event->is_approved === 1, 404);
 
         $event->load('category:id,name');
+
+        $date = ($event->event_date ?? $event->start_date)?->format('D, M j, Y · g:i A');
 
         return Inertia::render('events/show', [
             'event' => [
@@ -36,6 +39,10 @@ class PublicEventController extends Controller
                 ->orderBy('name')
                 ->get(['id', 'name', 'image'])
                 ->map(fn (PaymentPartner $partner) => $partner->append('image_url')),
-        ]);
+        ])->withViewData(['meta' => [
+            'title' => "{$event->title} — EventPlus",
+            'description' => Str::limit(collect([$date, $event->location, $event->description])->filter()->implode(' · '), 200),
+            'image' => $event->image_url,
+        ]]);
     }
 }

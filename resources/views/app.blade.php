@@ -34,6 +34,21 @@
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
+        @isset($meta)
+            <meta name="description" content="{{ $meta['description'] }}">
+            <meta property="og:type" content="website">
+            <meta property="og:site_name" content="EventPlus">
+            <meta property="og:title" content="{{ $meta['title'] }}">
+            <meta property="og:description" content="{{ $meta['description'] }}">
+            <meta property="og:url" content="{{ url()->current() }}">
+            @if (! empty($meta['image']))
+                <meta property="og:image" content="{{ $meta['image'] }}">
+                <meta name="twitter:card" content="summary_large_image">
+            @else
+                <meta name="twitter:card" content="summary">
+            @endif
+        @endisset
+
         @fonts
 
         @viteReactRefresh

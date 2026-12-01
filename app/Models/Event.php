@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -100,6 +101,44 @@ class Event extends Model
     public function purchases(): HasMany
     {
         return $this->hasMany(TicketPurchase::class);
+    }
+
+    /**
+     * Events the public can see and book: active, approved, and not in the past.
+     *
+     * @param  Builder<Event>  $query
+     * @return Builder<Event>
+     */
+    public function scopePubliclyVisible(Builder $query): Builder
+    {
+        return $query
+            ->where('is_active', true)
+            ->where('is_approved', self::APPROVAL_APPROVED)
+            ->where(function (Builder $query): void {
+                $query
+                    ->where(fn (Builder $query) => $query->whereNotNull('event_date')->where('event_date', '>=', now()->startOfDay()))
+                    ->orWhere(fn (Builder $query) => $query->whereNull('event_date')->where('end_date', '>=', now()->startOfDay()));
+            });
+    }
+
+    /**
+     * The card shape used on the landing and explore pages. Expects tickets and category to be loaded.
+     *
+     * @return array{id: int, name: string, date: string|null, location: string|null, price: string, category: string|null, image: string|null}
+     */
+    public function toPublicCard(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->title,
+            'date' => ($this->event_date ?? $this->start_date)?->format('D, M j · g:i A'),
+            'location' => $this->location,
+            'price' => $this->tickets->isEmpty()
+                ? 'Free'
+                : 'TZS '.number_format((float) $this->tickets->min('price')),
+            'category' => $this->category?->name,
+            'image' => $this->image_url,
+        ];
     }
 
     public function reviewer(): BelongsTo

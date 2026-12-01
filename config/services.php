@@ -30,6 +30,7 @@ return [
         'endpoint' => env('META_ENDPOINT', 'messages'),
         'phone_id' => env('META_PHONE_ID'),
         'token' => env('META_TOKEN'),
+        'public_number' => env('WHATSAPP_PUBLIC_NUMBER', '255748130185'),
     ],
 
     'resend' => [

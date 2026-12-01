@@ -481,12 +481,7 @@ trait WhatsappBotTools
      */
     protected function bookableEventsQuery(): Builder
     {
-        return Event::query()
-            ->where('is_active', true)
-            ->where('is_approved', 1)
-            ->where(function (Builder $builder): void {
-                $builder->whereNull('event_date')->orWhere('event_date', '>=', now()->startOfDay());
-            });
+        return Event::query()->publiclyVisible();
     }
 
     /**

@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
-import { Facebook, Instagram, Linkedin, Mail, MapPin, Phone, Ticket } from 'lucide-react';
-import { login, register } from '@/routes';
+import { Facebook, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone, Ticket } from 'lucide-react';
+import { explore, home, login, register } from '@/routes';
 import { contact } from './data';
+import { useWhatsappLink } from './whatsapp';
 
 const socials = [
     { icon: Facebook, label: 'Facebook', href: 'https://facebook.com' },
@@ -10,17 +11,19 @@ const socials = [
 ];
 
 const companyLinks = [
-    { label: 'About us', href: '#home' },
+    { label: 'About us', href: home.url() },
     { label: 'Privacy policy', href: '#' },
     { label: 'Terms and conditions', href: '#' },
 ];
 
 export default function Footer() {
+    const whatsappUrl = useWhatsappLink();
+
     return (
         <footer id="contact" className="bg-[#2D3436] text-white/70">
             <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
                 <div>
-                    <a href="#home" className="flex items-center gap-2" aria-label="EventPlus home">
+                    <a href={home.url()} className="flex items-center gap-2" aria-label="EventPlus home">
                         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-[#6C5CE7] to-[#8E7CF8]">
                             <Ticket className="h-5 w-5 text-white" aria-hidden="true" />
                         </span>
@@ -67,13 +70,13 @@ export default function Footer() {
                     </h3>
                     <ul className="space-y-2.5 text-sm">
                         <li>
-                            <a href="#events" className="transition-colors hover:text-white">
-                                Events
-                            </a>
+                            <Link href={explore()} className="transition-colors hover:text-white">
+                                All events
+                            </Link>
                         </li>
                         <li>
-                            <a href="#contact" className="transition-colors hover:text-white">
-                                Contact us
+                            <a href={`${home.url()}#faq`} className="transition-colors hover:text-white">
+                                FAQ
                             </a>
                         </li>
                         <li>
@@ -92,6 +95,17 @@ export default function Footer() {
                 <div>
                     <h3 className="mb-4 text-sm font-bold tracking-wide text-white uppercase">Contact</h3>
                     <ul className="space-y-3 text-sm">
+                        <li>
+                            <a
+                                href={whatsappUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-2.5 transition-colors hover:text-white"
+                            >
+                                <MessageCircle className="h-4 w-4 shrink-0 text-[#00B894]" aria-hidden="true" />
+                                WhatsApp assistant
+                            </a>
+                        </li>
                         <li>
                             <a
                                 href={`tel:${contact.phone.replace(/\s/g, '')}`}

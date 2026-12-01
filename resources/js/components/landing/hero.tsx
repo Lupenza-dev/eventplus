@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, CheckCheck, MessageCircle, QrCode, Ticket } from 'lucide-react';
-import { contact, stats } from './data';
+import { stats } from './data';
+import { useWhatsappLink } from './whatsapp';
 
 const bubbleVariants = {
     hidden: { opacity: 0, y: 16, scale: 0.96 },
@@ -54,7 +55,7 @@ function ChatMockup() {
                         className="max-w-[85%] self-start rounded-2xl rounded-bl-sm bg-white px-4 py-2.5 text-sm text-[#2D3436] shadow-md"
                     >
                         Found 3 events near you! 🎉 <span className="font-semibold">Sauti za Busara</span> — Fri
-                        6:00 PM, from <span className="font-semibold text-[#00B894]">TZS 45</span>
+                        6:00 PM, from <span className="font-semibold text-[#00B894]">TZS 45,000</span>
                     </motion.div>
 
                     <motion.div
@@ -105,7 +106,9 @@ function ChatMockup() {
     );
 }
 
-export default function Hero() {
+export default function Hero({ whatsappQr }: { whatsappQr?: string }) {
+    const whatsappUrl = useWhatsappLink();
+
     return (
         <section id="home" className="relative overflow-hidden bg-[#F8F9FC]">
             <div
@@ -140,22 +143,41 @@ export default function Hero() {
 
                     <div className="mt-8 flex flex-col gap-4 sm:flex-row">
                         <a
-                            href="#events"
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#6C5CE7] px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#6C5CE7]/30 transition-all hover:-translate-y-0.5 hover:bg-[#5B4BD4] hover:shadow-xl hover:shadow-[#6C5CE7]/35"
-                        >
-                            Explore Events
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </a>
-                        <a
-                            href={contact.whatsappUrl}
+                            href={whatsappUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#00B894] px-7 py-3.5 text-sm font-semibold text-[#00B894] transition-all hover:-translate-y-0.5 hover:bg-[#00B894] hover:text-white"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#00B894] px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#00B894]/30 transition-all hover:-translate-y-0.5 hover:bg-[#00A383] hover:shadow-xl hover:shadow-[#00B894]/35"
                         >
                             <MessageCircle className="h-4 w-4" aria-hidden="true" />
                             Chat on WhatsApp
                         </a>
+                        <a
+                            href="#events"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#6C5CE7] px-7 py-3.5 text-sm font-semibold text-[#6C5CE7] transition-all hover:-translate-y-0.5 hover:bg-[#6C5CE7] hover:text-white"
+                        >
+                            Browse events
+                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </a>
                     </div>
+
+                    {whatsappQr && (
+                        <div className="mt-6 hidden items-center gap-4 rounded-2xl border border-[#2D3436]/8 bg-white p-3 pr-5 shadow-sm lg:inline-flex">
+                            <div
+                                className="h-20 w-20 shrink-0 [&_svg]:h-full [&_svg]:w-full"
+                                role="img"
+                                aria-label="QR code that opens a WhatsApp chat with EventPlus"
+                                dangerouslySetInnerHTML={{ __html: whatsappQr }}
+                            />
+                            <div>
+                                <p className="text-sm font-semibold text-[#2D3436]">
+                                    On a computer?
+                                </p>
+                                <p className="text-xs text-[#2D3436]/60">
+                                    Scan with your phone camera to start the chat.
+                                </p>
+                            </div>
+                        </div>
+                    )}
 
                     <dl className="mt-12 grid grid-cols-3 gap-6 border-t border-[#2D3436]/8 pt-8">
                         {stats.map((stat, i) => (

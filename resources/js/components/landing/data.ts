@@ -31,9 +31,9 @@ export const steps: Step[] = [
     },
     {
         icon: CreditCard,
-        title: 'Pick and pay',
+        title: 'Pick your tickets',
         description:
-            'Choose your event, select seats, and pay securely — right inside the chat.',
+            'Choose your event, ticket type and quantity — the assistant sums it up for you.',
     },
     {
         icon: QrCode,
@@ -76,7 +76,7 @@ export const features: Feature[] = [
         icon: CreditCard,
         title: 'Secure payments',
         description:
-            'PCI-compliant checkout with mobile money and card support, encrypted end to end.',
+            'Pay with the mobile money providers you already use, such as M-Pesa and Airtel Money.',
     },
     {
         icon: QrCode,
@@ -86,9 +86,9 @@ export const features: Feature[] = [
     },
     {
         icon: Bell,
-        title: 'Real-time notifications',
+        title: 'Tickets always at hand',
         description:
-            'Reminders, gate changes, and low-stock alerts delivered straight to WhatsApp.',
+            'Ask the assistant for your tickets any time and they are sent straight back to your chat.',
     },
     {
         icon: CalendarCheck,
@@ -133,9 +133,40 @@ export const stats = [
 ];
 
 export const contact = {
-    phone: '+255 700 000 000',
+    phone: '+255 748 130 185',
     email: 'hello@eventplus.co',
     address: '12 Ocean Road, Dar es Salaam, Tanzania',
     hours: 'Mon–Fri: 8:00 AM – 6:00 PM',
-    whatsappUrl: 'https://wa.me/255700000000?text=Hi%20EventPlus!',
 };
+
+export interface Faq {
+    question: string;
+    answer: string;
+}
+
+export const faqs: Faq[] = [
+    {
+        question: 'Do I need an account to buy a ticket?',
+        answer: 'No. Open WhatsApp, say hi to the EventPlus assistant and it will guide you, or pick an event on this site and choose your ticket.',
+    },
+    {
+        question: 'How do I pay?',
+        answer: 'When you book, you choose your mobile money provider. Online payment is rolling out now; until it is live your order stays reserved and we will share payment instructions.',
+    },
+    {
+        question: 'Can I chat in Swahili?',
+        answer: 'Yes. The assistant replies in the language you write in, Swahili or English.',
+    },
+    {
+        question: 'I lost my ticket. What do I do?',
+        answer: 'Send “my tickets” to the EventPlus assistant on WhatsApp and it will send your paid tickets back to you.',
+    },
+    {
+        question: 'How do I get in on the day?',
+        answer: 'Every ticket has a unique QR code. Show it at the entrance and it is scanned in seconds.',
+    },
+    {
+        question: 'I organize events. Can I sell tickets on EventPlus?',
+        answer: 'Yes. Register as an organizer, create your event and add ticket types. Our team reviews each event before it goes live.',
+    },
+];

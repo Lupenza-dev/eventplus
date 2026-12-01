@@ -4,7 +4,6 @@ import { CalendarDays, Clock, MapPin, Ticket } from 'lucide-react';
 import { PurchaseTicketDialog } from '@/components/landing/purchase-ticket-dialog';
 import Footer from '@/components/landing/footer';
 import Navbar from '@/components/landing/navbar';
-import TopBar from '@/components/landing/top-bar';
 import { home } from '@/routes';
 
 type EventInfo = {
@@ -128,7 +127,6 @@ export default function EventShow({ event, tickets, paymentPartners }: Props) {
                 />
             </Head>
             <div className="scroll-smooth bg-white font-sans text-[#2D3436] antialiased">
-                <TopBar />
                 <Navbar />
 
                 <main className="bg-[#F8F9FC]">

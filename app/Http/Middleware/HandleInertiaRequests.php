@@ -44,6 +44,9 @@ class HandleInertiaRequests extends Middleware
                 'is_staff' => $request->user()?->isStaff() ?? false,
                 'can_approve_events' => $request->user()?->canApproveEvents() ?? false,
             ],
+            'contact' => [
+                'whatsapp_number' => config('services.whatsapp.public_number'),
+            ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
