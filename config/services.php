@@ -20,7 +20,7 @@ return [
 
     'gemini' => [
         'key' => env('GEMINI_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.8-flash'),
         'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/interactions'),
     ],
 
