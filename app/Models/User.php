@@ -47,6 +47,19 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * Admins and internal users manage events on behalf of any vendor.
+     */
+    public function isStaff(): bool
+    {
+        return $this->hasAnyRole(['Admin', 'Internal User']);
+    }
+
+    public function canApproveEvents(): bool
+    {
+        return $this->hasRole('Admin') || $this->checkPermissionTo('approve events');
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

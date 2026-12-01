@@ -13,6 +13,8 @@ export type User = {
 export type Auth = {
     user: User;
     is_admin: boolean;
+    is_staff: boolean;
+    can_approve_events: boolean;
 };
 
 /* @chisel-passkeys */

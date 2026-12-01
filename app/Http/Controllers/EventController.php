@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\EventCategory;
+use App\Models\Vendor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -17,17 +18,20 @@ class EventController extends Controller
      */
     public function index(Request $request): Response
     {
+        $isStaff = $request->user()->isStaff();
+
         return Inertia::render('events/index', [
             'events' => Event::query()
                 ->when(
-                    ! $request->user()->hasRole('Admin'),
+                    ! $isStaff,
                     fn ($query) => $query->whereIn('vendor_id', $request->user()->vendors()->select('vendors.id')),
                 )
-                ->with('category:id,name')
+                ->with(['category:id,name', 'vendor:id,name'])
                 ->latest()
                 ->get([
                     'id',
                     'event_category_id',
+                    'vendor_id',
                     'title',
                     'location',
                     'event_date',
@@ -36,6 +40,7 @@ class EventController extends Controller
                     'description',
                     'is_active',
                     'is_approved',
+                    'approval_remarks',
                     'is_paid_event',
                     'image',
                 ])
@@ -43,6 +48,10 @@ class EventController extends Controller
             'categories' => EventCategory::query()
                 ->orderBy('name')
                 ->get(['id', 'name']),
+            'vendors' => $isStaff
+                ? Vendor::query()->orderBy('name')->get(['id', 'name'])
+                : [],
+            'canChooseVendor' => $isStaff,
         ]);
     }
 
@@ -51,19 +60,22 @@ class EventController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $this->normalizeDates($request->validate($this->rules()));
+        $isStaff = $request->user()->isStaff();
+        $validated = $this->normalizeDates($request->validate($this->rules($isStaff)));
 
         if ($request->hasFile('image')) {
             $validated['image'] = $request->file('image')->store('events', 'public');
         }
 
-        $vendorId = $request->user()->vendors()->first()?->id;
-
-        Event::create([
+        $event = new Event([
             ...$validated,
             'user_id' => $request->user()->id,
-            'vendor_id' => $vendorId,
+            'vendor_id' => $isStaff
+                ? (int) $validated['vendor_id']
+                : $request->user()->vendors()->first()?->id,
         ]);
+
+        $event->forceFill(['is_approved' => Event::APPROVAL_PENDING])->save();
 
         return back()->with('toast', ['type' => 'success', 'message' => 'Event created.']);
     }
@@ -75,7 +87,7 @@ class EventController extends Controller
     {
         abort_unless($event->user_id === $request->user()->id, 403);
 
-        $validated = $this->normalizeDates($request->validate($this->rules()));
+        $validated = $this->normalizeDates($request->validate($this->rules($request->user()->isStaff())));
 
         if ($request->hasFile('image')) {
             if ($event->image) {
@@ -105,9 +117,10 @@ class EventController extends Controller
     /**
      * @return array<string, array<int, mixed>>
      */
-    private function rules(): array
+    private function rules(bool $requiresVendor = false): array
     {
         return [
+            ...($requiresVendor ? ['vendor_id' => ['required', 'integer', 'exists:vendors,id']] : []),
             'title' => ['required', 'string', 'max:255'],
             'event_category_id' => ['required', 'exists:event_categories,id'],
             'location' => ['nullable', 'string', 'max:255'],

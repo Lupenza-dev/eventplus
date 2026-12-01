@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowRight, CreditCard, Tags } from 'lucide-react';
+import { ArrowRight, CreditCard, ShieldCheck, Tags } from 'lucide-react';
 import {
     Card,
     CardDescription,
@@ -9,6 +9,7 @@ import {
 import { systemSettings } from '@/routes';
 import { index as eventCategoriesIndex } from '@/routes/event-categories';
 import { index as paymentPartnersIndex } from '@/routes/payment-partners';
+import { index as rolesIndex } from '@/routes/roles';
 
 const settingCards = [
     {
@@ -25,6 +26,14 @@ const settingCards = [
             'Manage the payment providers attendees use to purchase tickets.',
         icon: CreditCard,
         href: paymentPartnersIndex(),
+        available: true,
+    },
+    {
+        title: 'Roles',
+        description:
+            'Create roles and choose which permissions each role grants to its users.',
+        icon: ShieldCheck,
+        href: rolesIndex(),
         available: true,
     },
 ];

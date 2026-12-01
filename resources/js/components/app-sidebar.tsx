@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     Bot,
     CalendarDays,
+    ClipboardCheck,
     LayoutGrid,
     Settings2,
     Ticket,
@@ -21,6 +22,7 @@ import {
     SidebarSeparator,
 } from '@/components/ui/sidebar';
 import { botSettings, dashboard, systemSettings, ticketsSold } from '@/routes';
+import { index as eventApprovalsIndex } from '@/routes/event-approvals';
 import { index as eventsIndex } from '@/routes/events';
 import { index as usersIndex } from '@/routes/users';
 import type { NavItem } from '@/types';
@@ -41,6 +43,14 @@ const mainNavItems: NavItem[] = [
         title: 'Ticket Sold',
         href: ticketsSold(),
         icon: Ticket,
+    },
+];
+
+const approvalNavItems: NavItem[] = [
+    {
+        title: 'Event Approvals',
+        href: eventApprovalsIndex(),
+        icon: ClipboardCheck,
     },
 ];
 
@@ -110,7 +120,14 @@ export function AppSidebar() {
             <SidebarSeparator className="mx-3 w-auto opacity-70" />
 
             <SidebarContent className="gap-1 px-1 py-2">
-                <NavMain items={mainNavItems} label="Workspace" />
+                <NavMain
+                    items={
+                        auth.can_approve_events
+                            ? [...mainNavItems, ...approvalNavItems]
+                            : mainNavItems
+                    }
+                    label="Workspace"
+                />
                 <SidebarSeparator className="mx-3 my-1 w-auto opacity-60" />
                 <NavMain items={managementNavItems} label="Management" />
                 {auth.is_admin && (

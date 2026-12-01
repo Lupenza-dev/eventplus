@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { CalendarDays, Pencil, Plus, Ticket, Trash2 } from 'lucide-react';
+import { CalendarDays, Pencil, Plus, Receipt, Ticket, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -28,6 +28,7 @@ import { DataTable } from '@/components/data-table';
 import type { DataTableColumnDef } from '@/components/data-table';
 import { dashboard } from '@/routes';
 import { destroy, index as eventsIndex, store, update } from '@/routes/events';
+import { index as purchasesIndex } from '@/routes/events/purchases';
 import { index as ticketsIndex } from '@/routes/events/tickets';
 
 type Category = {
@@ -35,9 +36,15 @@ type Category = {
     name: string;
 };
 
+type Vendor = {
+    id: number;
+    name: string;
+};
+
 type EventItem = {
     id: number;
     event_category_id: number;
+    vendor_id: number | null;
     title: string;
     location: string | null;
     event_date: string | null;
@@ -46,15 +53,25 @@ type EventItem = {
     description: string | null;
     is_active: boolean;
     is_approved: number;
+    approval_remarks: string | null;
     is_paid_event: boolean;
     image: string | null;
     image_url: string | null;
     category: Category | null;
+    vendor: Vendor | null;
 };
 
 type Props = {
     events: EventItem[];
     categories: Category[];
+    vendors: Vendor[];
+    canChooseVendor: boolean;
+};
+
+type FormOptions = {
+    categories: Category[];
+    vendors: Vendor[];
+    canChooseVendor: boolean;
 };
 
 const MAX_IMAGE_BYTES = 1.9 * 1024 * 1024;
@@ -87,15 +104,19 @@ function formatDate(value: string | null): string {
 
 function EventFormFields({
     categories,
+    vendors,
+    canChooseVendor,
     event,
     errors,
-}: {
-    categories: Category[];
+}: FormOptions & {
     event?: EventItem;
     errors: Partial<Record<string, string>>;
 }) {
     const [categoryId, setCategoryId] = useState<string>(
         event ? String(event.event_category_id) : '',
+    );
+    const [vendorId, setVendorId] = useState<string>(
+        event?.vendor_id ? String(event.vendor_id) : '',
     );
     const [isPaid, setIsPaid] = useState<boolean>(event?.is_paid_event ?? false);
     const [isOneDay, setIsOneDay] = useState<boolean>(
@@ -145,11 +166,31 @@ function EventFormFields({
                 <InputError message={errors.title} />
             </div>
 
+            {canChooseVendor && (
+                <div className="grid gap-2">
+                    <Label>Vendor</Label>
+                    <input type="hidden" name="vendor_id" value={vendorId} />
+                    <Select value={vendorId} onValueChange={setVendorId}>
+                        <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Select a vendor" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {vendors.map((vendor) => (
+                                <SelectItem key={vendor.id} value={String(vendor.id)}>
+                                    {vendor.name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <InputError message={errors.vendor_id} />
+                </div>
+            )}
+
             <div className="grid gap-2">
                 <Label>Category</Label>
                 <input type="hidden" name="event_category_id" value={categoryId} />
                 <Select value={categoryId} onValueChange={setCategoryId}>
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
                         <SelectValue placeholder="Select a category" />
                     </SelectTrigger>
                     <SelectContent>
@@ -294,7 +335,7 @@ function EventFormFields({
     );
 }
 
-function CreateEventDialog({ categories }: { categories: Category[] }) {
+function CreateEventDialog(options: FormOptions) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -309,7 +350,7 @@ function CreateEventDialog({ categories }: { categories: Category[] }) {
                 <DialogHeader>
                     <DialogTitle>New event</DialogTitle>
                     <DialogDescription>
-                        Fill in the details to publish a new event.
+                        Fill in the details. New events are reviewed before they go live.
                     </DialogDescription>
                 </DialogHeader>
                 <Form
@@ -320,7 +361,7 @@ function CreateEventDialog({ categories }: { categories: Category[] }) {
                 >
                     {({ processing, errors }) => (
                         <>
-                            <EventFormFields categories={categories} errors={errors} />
+                            <EventFormFields {...options} errors={errors} />
                             {Object.keys(errors).length > 0 && (
                                 <p className="text-sm text-destructive">
                                     Please fix the highlighted fields.
@@ -349,10 +390,9 @@ function CreateEventDialog({ categories }: { categories: Category[] }) {
 
 function EditEventDialog({
     event,
-    categories,
-}: {
+    ...options
+}: FormOptions & {
     event: EventItem;
-    categories: Category[];
 }) {
     const [open, setOpen] = useState(false);
 
@@ -377,7 +417,7 @@ function EditEventDialog({
                 >
                     {({ processing, errors }) => (
                         <>
-                            <EventFormFields categories={categories} event={event} errors={errors} />
+                            <EventFormFields {...options} event={event} errors={errors} />
                             <DialogFooter>
                                 <Button
                                     type="button"
@@ -451,7 +491,22 @@ function DeleteEventDialog({ event }: { event: EventItem }) {
     );
 }
 
-function buildColumns(categories: Category[]): DataTableColumnDef<EventItem>[] {
+function buildColumns(options: FormOptions): DataTableColumnDef<EventItem>[] {
+    const vendorColumn: DataTableColumnDef<EventItem>[] = options.canChooseVendor
+        ? [
+              {
+                  id: 'vendor',
+                  header: 'Vendor',
+                  accessorFn: (event) => event.vendor?.name ?? '',
+                  cell: ({ row }) => (
+                      <span className="text-muted-foreground">
+                          {row.original.vendor?.name ?? '—'}
+                      </span>
+                  ),
+              },
+          ]
+        : [];
+
     return [
         {
             id: 'title',
@@ -506,6 +561,7 @@ function buildColumns(categories: Category[]): DataTableColumnDef<EventItem>[] {
                 </Badge>
             ),
         },
+        ...vendorColumn,
         {
             id: 'date',
             header: 'Date',
@@ -537,11 +593,21 @@ function buildColumns(categories: Category[]): DataTableColumnDef<EventItem>[] {
                     approvalLabels[row.original.is_approved] ?? approvalLabels[0];
 
                 return (
-                    <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${approval.className}`}
-                    >
-                        {approval.label}
-                    </span>
+                    <div className="flex flex-col items-start gap-1">
+                        <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${approval.className}`}
+                        >
+                            {approval.label}
+                        </span>
+                        {row.original.approval_remarks && (
+                            <span
+                                className="max-w-48 truncate text-xs text-muted-foreground"
+                                title={row.original.approval_remarks}
+                            >
+                                {row.original.approval_remarks}
+                            </span>
+                        )}
+                    </div>
                 );
             },
         },
@@ -551,12 +617,20 @@ function buildColumns(categories: Category[]): DataTableColumnDef<EventItem>[] {
             enableSorting: false,
             enableGlobalFilter: false,
             cell: ({ row }) => (
-                <Button variant="outline" size="sm" asChild>
-                    <Link href={ticketsIndex(row.original.id)} prefetch>
-                        <Ticket className="h-4 w-4" aria-hidden="true" />
-                        Tickets
-                    </Link>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={ticketsIndex(row.original.id)} prefetch>
+                            <Ticket className="h-4 w-4" aria-hidden="true" />
+                            Tickets
+                        </Link>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={purchasesIndex(row.original.id)} prefetch>
+                            <Receipt className="h-4 w-4" aria-hidden="true" />
+                            Purchases
+                        </Link>
+                    </Button>
+                </div>
             ),
         },
         {
@@ -570,7 +644,7 @@ function buildColumns(categories: Category[]): DataTableColumnDef<EventItem>[] {
             },
             cell: ({ row }) => (
                 <div className="flex justify-end gap-1">
-                    <EditEventDialog event={row.original} categories={categories} />
+                    <EditEventDialog event={row.original} {...options} />
                     <DeleteEventDialog event={row.original} />
                 </div>
             ),
@@ -578,8 +652,10 @@ function buildColumns(categories: Category[]): DataTableColumnDef<EventItem>[] {
     ];
 }
 
-export default function EventsIndex({ events, categories }: Props) {
-    const columns = buildColumns(categories);
+export default function EventsIndex({ events, categories, vendors, canChooseVendor }: Props) {
+    const options: FormOptions = { categories, vendors, canChooseVendor };
+    const columns = buildColumns(options);
+
     return (
         <>
             <Head title="Events" />
@@ -591,7 +667,7 @@ export default function EventsIndex({ events, categories }: Props) {
                             Create and manage your events.
                         </p>
                     </div>
-                    <CreateEventDialog categories={categories} />
+                    <CreateEventDialog {...options} />
                 </div>
 
                 {events.length === 0 ? (

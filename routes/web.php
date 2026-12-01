@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EventApprovalController;
 use App\Http\Controllers\EventCategoryController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\EventPurchaseController;
 use App\Http\Controllers\EventTicketController;
 use App\Http\Controllers\PaymentPartnerController;
 use App\Http\Controllers\PublicEventController;
 use App\Http\Controllers\ResponseThreadLinkController;
+use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ThreadController;
 use App\Http\Controllers\ThreadLinkController;
 use App\Http\Controllers\ThreadResponseController;
@@ -28,6 +31,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('events', EventController::class)
         ->only(['index', 'store', 'update', 'destroy']);
 
+    Route::get('events/{event}/purchases', [EventPurchaseController::class, 'index'])
+        ->name('events.purchases.index');
+
+    Route::middleware('role_or_permission:Admin|approve events')->group(function (): void {
+        Route::get('event-approvals', [EventApprovalController::class, 'index'])
+            ->name('event-approvals.index');
+        Route::patch('event-approvals/{event}/approve', [EventApprovalController::class, 'approve'])
+            ->name('event-approvals.approve');
+        Route::patch('event-approvals/{event}/reject', [EventApprovalController::class, 'reject'])
+            ->name('event-approvals.reject');
+    });
+
     Route::resource('events.tickets', EventTicketController::class)
         ->only(['index', 'create', 'store', 'update', 'destroy'])
         ->parameters(['tickets' => 'ticket']);
@@ -48,6 +63,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('system-settings/payment-partners', PaymentPartnerController::class)
             ->only(['index', 'store', 'update', 'destroy'])
             ->names('payment-partners');
+        Route::resource('system-settings/roles', RoleController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->middleware('role:Admin')
+            ->names('roles');
 
         Route::inertia('bot-settings', 'bot-settings/index')->name('bot-settings');
 

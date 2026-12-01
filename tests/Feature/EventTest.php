@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 
 test('guests cannot view events', function () {
     $this->get(route('events.index'))->assertRedirect(route('login'));
@@ -149,4 +150,74 @@ test('users cannot delete another user\'s event', function () {
         ->assertForbidden();
 
     expect($event->fresh()->trashed())->toBeFalse();
+});
+
+test('new events are created pending approval', function () {
+    $user = User::factory()->create();
+    $vendor = Vendor::factory()->create();
+    $user->vendors()->attach($vendor->id);
+
+    $this->actingAs($user)->post(route('events.store'), [
+        'title' => 'Pending Approval Event',
+        'event_category_id' => EventCategory::factory()->create()->id,
+        'event_date' => '2026-09-01 18:00:00',
+    ])->assertRedirect();
+
+    expect(Event::where('title', 'Pending Approval Event')->sole()->is_approved)->toBe(Event::APPROVAL_PENDING);
+});
+
+test('staff must choose a vendor when creating an event', function (string $role) {
+    $user = User::factory()->create();
+    $user->assignRole(Role::findOrCreate($role, 'web'));
+    $category = EventCategory::factory()->create();
+
+    $this->actingAs($user)->post(route('events.store'), [
+        'title' => 'No Vendor Event',
+        'event_category_id' => $category->id,
+        'event_date' => '2026-09-01 18:00:00',
+    ])->assertSessionHasErrors('vendor_id');
+
+    $vendor = Vendor::factory()->create();
+
+    $this->actingAs($user)->post(route('events.store'), [
+        'title' => 'Staff Event',
+        'event_category_id' => $category->id,
+        'vendor_id' => $vendor->id,
+        'event_date' => '2026-09-01 18:00:00',
+    ])->assertRedirect();
+
+    $event = Event::where('title', 'Staff Event')->sole();
+
+    expect($event->vendor_id)->toBe($vendor->id)
+        ->and($event->user_id)->toBe($user->id)
+        ->and($event->is_approved)->toBe(Event::APPROVAL_PENDING);
+})->with(['Admin', 'Internal User']);
+
+test('staff see every event and the vendor list', function () {
+    $user = User::factory()->create();
+    $user->assignRole(Role::findOrCreate('Internal User', 'web'));
+    Event::factory()->count(2)->create();
+
+    $this->actingAs($user)
+        ->get(route('events.index'))
+        ->assertInertia(fn ($page) => $page
+            ->has('events', 2)
+            ->where('canChooseVendor', true)
+            ->has('vendors', 2));
+});
+
+test('vendors cannot pick another vendor when creating an event', function () {
+    $user = User::factory()->create();
+    $vendor = Vendor::factory()->create();
+    $otherVendor = Vendor::factory()->create();
+    $user->vendors()->attach($vendor->id);
+
+    $this->actingAs($user)->post(route('events.store'), [
+        'title' => 'Vendor Event',
+        'event_category_id' => EventCategory::factory()->create()->id,
+        'vendor_id' => $otherVendor->id,
+        'event_date' => '2026-09-01 18:00:00',
+    ])->assertRedirect();
+
+    expect(Event::where('title', 'Vendor Event')->sole()->vendor_id)->toBe($vendor->id);
 });

@@ -41,6 +41,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
                 'is_admin' => $request->user()?->hasRole('Admin') ?? false,
+                'is_staff' => $request->user()?->isStaff() ?? false,
+                'can_approve_events' => $request->user()?->canApproveEvents() ?? false,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

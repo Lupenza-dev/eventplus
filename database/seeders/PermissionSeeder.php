@@ -27,6 +27,7 @@ class PermissionSeeder extends Seeder
             'delete users',
             'manage permissions',
             'manage categories',
+            'approve events',
         ];
 
         foreach ($permissions as $permission) {

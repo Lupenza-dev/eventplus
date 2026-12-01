@@ -27,6 +27,9 @@ use Illuminate\Support\Str;
  * @property Carbon|null $event_date
  * @property bool $is_active
  * @property int $is_approved
+ * @property string|null $approval_remarks
+ * @property int|null $reviewed_by
+ * @property Carbon|null $reviewed_at
  * @property string|null $image
  * @property bool $is_paid_event
  * @property string $uuid
@@ -53,6 +56,12 @@ class Event extends Model
 {
     /** @use HasFactory<EventFactory> */
     use HasFactory, SoftDeletes;
+
+    public const int APPROVAL_PENDING = 0;
+
+    public const int APPROVAL_APPROVED = 1;
+
+    public const int APPROVAL_REJECTED = 2;
 
     protected static function booted(): void
     {
@@ -93,6 +102,29 @@ class Event extends Model
         return $this->hasMany(TicketPurchase::class);
     }
 
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return $this->is_approved === self::APPROVAL_PENDING;
+    }
+
+    /**
+     * Record an approval decision made by a reviewer.
+     */
+    public function review(int $status, User $reviewer, ?string $remarks = null): void
+    {
+        $this->forceFill([
+            'is_approved' => $status,
+            'approval_remarks' => $remarks,
+            'reviewed_by' => $reviewer->id,
+            'reviewed_at' => now(),
+        ])->save();
+    }
+
     protected function casts(): array
     {
         return [
@@ -101,6 +133,8 @@ class Event extends Model
             'event_date' => 'datetime',
             'is_active' => 'boolean',
             'is_paid_event' => 'boolean',
+            'is_approved' => 'integer',
+            'reviewed_at' => 'datetime',
         ];
     }
 }
