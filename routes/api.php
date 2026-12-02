@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\PaymentCallbackController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ScannerAuthController;
 use App\Http\Controllers\Api\ScannerController;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/generate-token', [PaymentController::class, 'generateToken']);
 Route::get('web-callback', [WhatsappController::class, 'verifyWebhook']);
 Route::post('web-callback', [WhatsappController::class, 'processMessage']);
+Route::post('payment-callback', PaymentCallbackController::class)->name('payment.callback');
 
 Route::post('login', [ScannerAuthController::class, 'login'])->middleware('throttle:login');
 

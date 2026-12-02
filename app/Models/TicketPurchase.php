@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -59,6 +61,22 @@ class TicketPurchase extends Model
         return $this->belongsTo(PaymentPartner::class);
     }
 
+    /**
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * @return HasOne<Payment, $this>
+     */
+    public function payment(): HasOne
+    {
+        return $this->hasOne(Payment::class)->latestOfMany();
+    }
+
     public function checkedInBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'checked_in_by');
@@ -86,6 +104,22 @@ class TicketPurchase extends Model
         return $query->where(function (Builder $query): void {
             $query->where('amount', 0)
                 ->orWhereIn('status', ['paid', 'completed', 'successful']);
+        });
+    }
+
+    /**
+     * Find a purchase by the code in its QR: the purchase uuid or a confirmed payment reference.
+     *
+     * @param  Builder<TicketPurchase>  $query
+     * @return Builder<TicketPurchase>
+     */
+    public function scopeWhereTicketCode(Builder $query, string $code): Builder
+    {
+        return $query->where(function (Builder $query) use ($code): void {
+            $query->where('uuid', $code)
+                ->orWhereHas('payments', fn (Builder $payments) => $payments
+                    ->where('payment_reference', $code)
+                    ->where('status', Payment::STATUS_PAID));
         });
     }
 

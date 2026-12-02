@@ -18,6 +18,10 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'payment' => [
+        'callback_token' => env('PAYMENT_CALLBACK_TOKEN'),
+    ],
+
     'gemini' => [
         'key' => env('GEMINI_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.8-flash'),

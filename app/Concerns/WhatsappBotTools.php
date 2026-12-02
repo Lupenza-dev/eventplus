@@ -6,6 +6,7 @@ use App\Models\BotConversation;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\EventTicket;
+use App\Models\Payment;
 use App\Models\PaymentPartner;
 use App\Models\TicketPurchase;
 use Illuminate\Database\Eloquent\Builder;
@@ -340,12 +341,18 @@ trait WhatsappBotTools
                 'status' => 'pending',
             ]);
 
+            $payment = $purchase->payments()->create([
+                'amount' => $total,
+                'status' => Payment::STATUS_PENDING,
+            ]);
+
             $this->botConversation?->putContext('order_id', $purchase->id);
             $this->botConversation?->putContext('event_ticket_id', $ticket->id);
             $this->paymentOptionsOrderId = $purchase->id;
 
             return [
                 'order_id' => $purchase->id,
+                'payment_reference' => $payment->request_reference,
                 'status' => 'pending',
                 'event' => $event->title,
                 'event_date' => $event->event_date?->format('D, M j · g:i A'),

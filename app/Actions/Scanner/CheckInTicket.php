@@ -24,7 +24,7 @@ class CheckInTicket
             }
 
             $purchase = TicketPurchase::query()
-                ->where('uuid', $ticketCode)
+                ->whereTicketCode($ticketCode)
                 ->lockForUpdate()
                 ->firstOrFail();
 

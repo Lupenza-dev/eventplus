@@ -14,7 +14,7 @@ class GetTicketValidation
     {
         $query = TicketPurchase::query()
             ->with(['event:id,title', 'ticket:id,name'])
-            ->where('uuid', $ticketCode);
+            ->whereTicketCode($ticketCode);
 
         if ($lockForUpdate) {
             $query->lockForUpdate();

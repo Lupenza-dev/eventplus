@@ -5,6 +5,7 @@ namespace App\Concerns;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 trait sendWhatsappMessageTrait
 {
@@ -230,6 +231,53 @@ trait sendWhatsappMessageTrait
             'to' => $phone_number,
             'type' => 'image',
             'image' => $image,
+        ]);
+    }
+
+    /**
+     * Upload a file to WhatsApp's media store and return its media id.
+     *
+     * @throws RuntimeException when WhatsApp rejects the upload
+     */
+    public function uploadWhatsappMedia(string $contents, string $filename, string $mimeType): string
+    {
+        $base_url = config('services.whatsapp.base_url');
+        $version = config('services.whatsapp.version');
+        $phone_id = config('services.whatsapp.phone_id');
+
+        $response = Http::withToken((string) config('services.whatsapp.token'))
+            ->attach('file', $contents, $filename, ['Content-Type' => $mimeType])
+            ->post("{$base_url}/{$version}/{$phone_id}/media", [
+                'messaging_product' => 'whatsapp',
+                'type' => $mimeType,
+            ]);
+
+        $mediaId = $response->json('id');
+
+        if ($response->failed() || ! is_string($mediaId) || $mediaId === '') {
+            throw new RuntimeException('WhatsApp media upload failed: '.$response->body());
+        }
+
+        return $mediaId;
+    }
+
+    /**
+     * Send an uploaded file (e.g. a PDF ticket) as a WhatsApp document.
+     */
+    public function documentSms(string $phone_number, string $media_id, string $filename, ?string $caption = null)
+    {
+        $document = ['id' => $media_id, 'filename' => $filename];
+
+        if ($caption) {
+            $document['caption'] = Str::limit($caption, 1024, '');
+        }
+
+        return $this->sendSms([
+            'messaging_product' => 'whatsapp',
+            'recipient_type' => 'individual',
+            'to' => $phone_number,
+            'type' => 'document',
+            'document' => $document,
         ]);
     }
 

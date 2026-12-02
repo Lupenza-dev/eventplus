@@ -5,6 +5,7 @@ use App\Models\BotConversation;
 use App\Models\BotLog;
 use App\Models\Event;
 use App\Models\EventTicket;
+use App\Models\Payment;
 use App\Models\PaymentPartner;
 use App\Models\TicketPurchase;
 use Illuminate\Http\Client\Request;
@@ -258,9 +259,17 @@ test('create order stores a pending purchase with a server side total', function
         ->and($purchase->phone_number)->toBe('255712345678')
         ->and(BotConversation::first()->contextValue('order_id'))->toBe($purchase->id);
 
+    $payment = Payment::sole();
+
+    expect($payment->ticket_purchase_id)->toBe($purchase->id)
+        ->and((float) $payment->amount)->toBe(75000.0)
+        ->and($payment->status)->toBe(Payment::STATUS_PENDING)
+        ->and($payment->request_reference)->not->toBeEmpty();
+
     Http::assertSent(fn (Request $request): bool => $request->url() === GEMINI_URL
         && ($request['previous_interaction_id'] ?? null) === 'int-1'
-        && str_contains($request['input'][0]['result'][0]['text'], 'TZS 75,000'));
+        && str_contains($request['input'][0]['result'][0]['text'], 'TZS 75,000')
+        && str_contains($request['input'][0]['result'][0]['text'], $payment->request_reference));
 });
 
 test('create order refuses more tickets than are left', function () {
